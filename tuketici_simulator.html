@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tüketici Tercihi & Bütçe Kısıtı Simülatörü</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg-base:    #0F172A;
+    --bg-surface: #1E293B;
+    --bg-card:    #263347;
+    --bg-hover:   #2D3F56;
+    --accent:     #3B82F6;
+    --accent-glow:#1D4ED8;
+    --green:      #10B981;
+    --amber:      #F59E0B;
+    --red:        #EF4444;
+    --purple:     #8B5CF6;
+    --text-1:     #F1F5F9;
+    --text-2:     #94A3B8;
+    --text-3:     #475569;
+    --border:     #334155;
+    --radius:     10px;
+    --radius-lg:  16px;
+    --font-mono:  'Courier New', monospace;
+    --font-ui:    system-ui, -apple-system, sans-serif;
+    --transition: .18s ease;
+  }
+  [data-theme="light"] {
+    --bg-base:    #F0F4F8;
+    --bg-surface: #FFFFFF;
+    --bg-card:    #F8FAFC;
+    --bg-hover:   #EFF6FF;
+    --text-1:     #0F172A;
+    --text-2:     #475569;
+    --text-3:     #94A3B8;
+    --border:     #CBD5E1;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 15px; }
+  body {
+    font-family: var(--font-ui);
+    background: var(--bg-base);
+    color: var(--text-1);
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+    transition: background var(--transition), color var(--transition);
+  }
+
+  /* ── OVERLAY (auth) ── */
+  #authOverlay {
+    position: fixed; inset: 0;
+    background: var(--bg-base);
+    z-index: 999;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .auth-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 2.5rem 2.8rem;
+    width: 100%; max-width: 420px;
+    box-shadow: 0 24px 48px rgba(0,0,0,.5);
+  }
+  .auth-logo { font-size: 1.6rem; font-weight: 800; letter-spacing: -.03em; margin-bottom: .3rem; }
+  .auth-logo span { color: var(--accent); }
+  .auth-subtitle { color: var(--text-2); font-size: .85rem; margin-bottom: 2rem; }
+  .auth-tabs { display: flex; gap: .5rem; margin-bottom: 1.8rem; }
+  .auth-tab {
+    flex: 1; padding: .55rem;
+    border-radius: var(--radius); border: 1px solid var(--border);
+    background: transparent; color: var(--text-2);
+    cursor: pointer; font-size: .88rem; font-weight: 600;
+    transition: all var(--transition);
+  }
+  .auth-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .auth-form { display: flex; flex-direction: column; gap: 1rem; }
+  .auth-form.hidden { display: none; }
+  .field label { display: block; font-size: .8rem; color: var(--text-2); margin-bottom: .4rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+  .field input {
+    width: 100%; padding: .7rem 1rem;
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text-1);
+    font-size: .92rem; outline: none;
+    transition: border-color var(--transition);
+  }
+  .field input:focus { border-color: var(--accent); }
+  .btn-primary {
+    padding: .75rem; background: var(--accent);
+    border: none; border-radius: var(--radius);
+    color: #fff; font-size: .95rem; font-weight: 700;
+    cursor: pointer; transition: background var(--transition), transform .1s;
+  }
+  .btn-primary:hover { background: var(--accent-glow); }
+  .btn-primary:active { transform: scale(.98); }
+  .auth-error { color: var(--red); font-size: .82rem; display: none; }
+
+  /* ── SIDEBAR ── */
+  #sidebar {
+    width: 230px; min-height: 100vh;
+    background: var(--bg-surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    padding: 1.4rem 0;
+    flex-shrink: 0;
+    position: relative; z-index: 10;
+  }
+  .sidebar-brand {
+    padding: 0 1.4rem 1.4rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 1rem;
+  }
+  .brand-name { font-size: 1.05rem; font-weight: 800; letter-spacing: -.02em; }
+  .brand-name span { color: var(--accent); }
+  .brand-sub { font-size: .72rem; color: var(--text-3); margin-top: 2px; }
+  .nav-section-label {
+    padding: .3rem 1.4rem;
+    font-size: .68rem; color: var(--text-3);
+    text-transform: uppercase; letter-spacing: .08em; font-weight: 700;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: .75rem;
+    padding: .6rem 1.4rem;
+    cursor: pointer; border-radius: 0;
+    color: var(--text-2); font-size: .88rem;
+    transition: all var(--transition);
+    border-left: 3px solid transparent;
+    user-select: none;
+  }
+  .nav-item:hover { background: var(--bg-hover); color: var(--text-1); }
+  .nav-item.active { background: rgba(59,130,246,.1); color: var(--accent); border-left-color: var(--accent); }
+  .nav-icon { font-size: 1rem; width: 1.2rem; text-align: center; }
+  .sidebar-footer {
+    margin-top: auto; padding: 1rem 1.4rem;
+    border-top: 1px solid var(--border);
+  }
+  .user-chip {
+    display: flex; align-items: center; gap: .75rem;
+    padding: .5rem; border-radius: var(--radius);
+    background: var(--bg-card); cursor: pointer;
+  }
+  .user-avatar {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: var(--accent); display: flex; align-items: center; justify-content: center;
+    font-size: .75rem; font-weight: 700; color: #fff; flex-shrink: 0;
+  }
+  .user-name { font-size: .82rem; font-weight: 600; }
+  .user-role { font-size: .7rem; color: var(--text-3); }
+  .theme-btn {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: .4rem .8rem;
+    color: var(--text-2); cursor: pointer; font-size: .8rem;
+    margin-top: .6rem; width: 100%;
+    transition: all var(--transition);
+  }
+  .theme-btn:hover { color: var(--text-1); }
+
+  /* ── MAIN ── */
+  #main {
+    flex: 1; overflow-y: auto;
+    padding: 2rem 2.2rem;
+    display: flex; flex-direction: column; gap: 2rem;
+  }
+  .page { display: none; flex-direction: column; gap: 1.6rem; }
+  .page.active { display: flex; }
+  .page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+  .page-title { font-size: 1.4rem; font-weight: 800; letter-spacing: -.02em; }
+  .page-desc { color: var(--text-2); font-size: .85rem; margin-top: .25rem; }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.4rem 1.6rem;
+  }
+  .card-title { font-size: .78rem; font-weight: 700; color: var(--text-2); text-transform: uppercase; letter-spacing: .07em; margin-bottom: 1rem; }
+
+  /* ── STAT CARDS ── */
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 1rem; }
+  .stat-card {
+    background: var(--bg-surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 1.2rem 1.4rem;
+    position: relative; overflow: hidden;
+  }
+  .stat-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--stat-color, var(--accent));
+  }
+  .stat-label { font-size: .75rem; color: var(--text-2); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  .stat-value { font-family: var(--font-mono); font-size: 1.8rem; font-weight: 700; margin: .3rem 0; color: var(--stat-color, var(--text-1)); }
+  .stat-sub { font-size: .75rem; color: var(--text-3); }
+
+  /* ── FORM ELEMENTS ── */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .form-group { display: flex; flex-direction: column; gap: .4rem; }
+  .form-group.full { grid-column: 1 / -1; }
+  .form-group label { font-size: .78rem; color: var(--text-2); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  .form-group input, .form-group select {
+    padding: .65rem 1rem;
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text-1);
+    font-size: .9rem; outline: none;
+    transition: border-color var(--transition);
+  }
+  .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+  .form-hint { font-size: .74rem; color: var(--text-3); }
+  .btn { padding: .6rem 1.2rem; border-radius: var(--radius); border: none; cursor: pointer; font-size: .88rem; font-weight: 700; transition: all var(--transition); }
+  .btn-sm { padding: .4rem .8rem; font-size: .8rem; }
+  .btn-accent { background: var(--accent); color: #fff; }
+  .btn-accent:hover { background: var(--accent-glow); }
+  .btn-ghost { background: var(--bg-card); color: var(--text-2); border: 1px solid var(--border); }
+  .btn-ghost:hover { color: var(--text-1); background: var(--bg-hover); }
+  .btn-danger { background: rgba(239,68,68,.15); color: var(--red); border: 1px solid rgba(239,68,68,.3); }
+  .btn-danger:hover { background: rgba(239,68,68,.25); }
+  .btn-green { background: var(--green); color: #fff; }
+  .btn-green:hover { background: #059669; }
+  .flex-end { display: flex; justify-content: flex-end; }
+  .flex-gap { display: flex; gap: .7rem; flex-wrap: wrap; align-items: center; }
+
+  /* ── TABLE ── */
+  .table-wrap { overflow-x: auto; border-radius: var(--radius); border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; }
+  th { background: var(--bg-card); color: var(--text-2); font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; padding: .75rem 1rem; text-align: left; font-weight: 700; }
+  td { padding: .7rem 1rem; border-top: 1px solid var(--border); font-size: .88rem; }
+  tr:hover td { background: var(--bg-hover); }
+  .badge { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .6rem; border-radius: 999px; font-size: .75rem; font-weight: 700; }
+  .badge-green { background: rgba(16,185,129,.15); color: var(--green); }
+  .badge-amber { background: rgba(245,158,11,.15); color: var(--amber); }
+  .badge-blue  { background: rgba(59,130,246,.15);  color: var(--accent); }
+  .badge-red   { background: rgba(239,68,68,.15);   color: var(--red); }
+
+  /* ── CHART AREA ── */
+  .chart-box { position: relative; height: 340px; }
+  .chart-box canvas { border-radius: var(--radius); }
+
+  /* ── PROGRESS ── */
+  .progress-bar { height: 8px; background: var(--bg-card); border-radius: 999px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 999px; transition: width .5s ease; }
+
+  /* ── SIMULATOR TABLE ── */
+  .combo-table-wrap { max-height: 320px; overflow-y: auto; }
+  .highlight-row td { background: rgba(59,130,246,.08) !important; font-weight: 700; }
+  .optimal-mark { color: var(--accent); font-size: .8rem; }
+
+  /* ── CHATBOT ── */
+  .chat-window {
+    height: 380px; overflow-y: auto; display: flex; flex-direction: column; gap: .8rem;
+    padding: 1rem; background: var(--bg-card); border-radius: var(--radius); border: 1px solid var(--border);
+    margin-bottom: 1rem;
+  }
+  .chat-msg { max-width: 78%; padding: .75rem 1rem; border-radius: 12px; font-size: .88rem; line-height: 1.55; }
+  .chat-msg.user { background: var(--accent); color: #fff; align-self: flex-end; border-bottom-right-radius: 3px; }
+  .chat-msg.bot { background: var(--bg-surface); border: 1px solid var(--border); align-self: flex-start; border-bottom-left-radius: 3px; }
+  .chat-input-row { display: flex; gap: .7rem; }
+  .chat-input-row input { flex: 1; padding: .65rem 1rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text-1); font-size: .9rem; outline: none; }
+  .chat-input-row input:focus { border-color: var(--accent); }
+
+  /* ── INFLATION TABLE ── */
+  .inflation-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+  /* ── GOALS ── */
+  .goal-card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 1rem 1.2rem;
+    display: flex; flex-direction: column; gap: .7rem;
+  }
+  .goal-header { display: flex; justify-content: space-between; align-items: center; }
+  .goal-title { font-weight: 700; font-size: .92rem; }
+  .goal-meta { font-size: .78rem; color: var(--text-3); }
+
+  /* ── BASKET ── */
+  .basket-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: .6rem 0; border-bottom: 1px solid var(--border);
+  }
+  .basket-item:last-child { border-bottom: none; }
+  .basket-total-bar {
+    background: var(--bg-card); border-radius: var(--radius);
+    padding: .8rem 1.2rem; display: flex; justify-content: space-between; align-items: center;
+    font-weight: 700; margin-top: .8rem;
+  }
+
+  /* ── ADMIN ── */
+  .admin-stat { --stat-color: var(--purple); }
+
+  /* ── NOTIFICATIONS ── */
+  .notif-dot {
+    width: 7px; height: 7px; background: var(--red);
+    border-radius: 50%; position: absolute; top: 6px; right: 6px;
+  }
+
+  /* ── SCENARIOS ── */
+  .scenario-card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 1rem 1.2rem;
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    transition: border-color var(--transition);
+  }
+  .scenario-card:hover { border-color: var(--accent); }
+  .scenario-star { cursor: pointer; font-size: 1.1rem; transition: transform .2s; }
+  .scenario-star:hover { transform: scale(1.3); }
+
+  /* ── EMPTY STATE ── */
+  .empty-state { text-align: center; padding: 3rem 2rem; color: var(--text-3); }
+  .empty-state .icon { font-size: 2.5rem; margin-bottom: .8rem; }
+  .empty-state p { font-size: .88rem; }
+
+  /* ── TOAST ── */
+  #toast {
+    position: fixed; bottom: 2rem; right: 2rem;
+    background: var(--bg-surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: .8rem 1.2rem;
+    font-size: .85rem; font-weight: 600; z-index: 9999;
+    display: none; box-shadow: 0 8px 24px rgba(0,0,0,.4);
+    max-width: 320px;
+  }
+  #toast.show { display: block; animation: slideIn .25s ease; }
+  @keyframes slideIn { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  /* ── SLIDER ── */
+  input[type=range] {
+    -webkit-appearance: none; width: 100%; height: 5px;
+    background: var(--border); border-radius: 999px; outline: none;
+    accent-color: var(--accent);
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px;
+    border-radius: 50%; background: var(--accent); cursor: pointer;
+  }
+
+  /* ── TAG ── */
+  .tag { font-family: var(--font-mono); font-size: .78rem; color: var(--accent); background: rgba(59,130,246,.1); padding: .1rem .45rem; border-radius: 4px; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 700px) {
+    #sidebar { width: 56px; }
+    .sidebar-brand, .nav-section-label, .nav-item span, .user-name, .user-role, .brand-sub, .theme-btn { display: none; }
+    .nav-item { justify-content: center; padding: .7rem; }
+    #main { padding: 1.2rem; }
+    .form-grid { grid-template-columns: 1fr; }
+    .inflation-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- AUTH OVERLAY -->
+<div id="authOverlay">
+  <div class="auth-card">
+    <div class="auth-logo">Tüketici<span>Sim</span></div>
+    <div class="auth-subtitle">Bütçe Kısıtı & Tüketici Davranışı Simülatörü</div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchAuthTab('login')">Giriş Yap</button>
+      <button class="auth-tab" onclick="switchAuthTab('register')">Kayıt Ol</button>
+    </div>
+
+    <!-- LOGIN FORM -->
+    <form class="auth-form" id="loginForm" onsubmit="handleLogin(event)">
+      <div class="field"><label>Kullanıcı Adı</label><input type="text" id="loginUser" required placeholder="kullanici_adi"></div>
+      <div class="field"><label>Şifre</label><input type="password" id="loginPass" required placeholder="••••••••"></div>
+      <div class="auth-error" id="loginError">Kullanıcı adı veya şifre hatalı.</div>
+      <button type="submit" class="btn-primary">Giriş Yap</button>
+      <div style="font-size:.78rem;color:var(--text-3);text-align:center">Demo: <strong>admin / admin123</strong> &nbsp;|&nbsp; <strong>nehir / 12345</strong></div>
+    </form>
+
+    <!-- REGISTER FORM -->
+    <form class="auth-form hidden" id="registerForm" onsubmit="handleRegister(event)">
+      <div class="field"><label>Kullanıcı Adı</label><input type="text" id="regUser" required placeholder="yeni_kullanici"></div>
+      <div class="field"><label>E-posta</label><input type="email" id="regEmail" required placeholder="ornek@email.com"></div>
+      <div class="field"><label>Şifre</label><input type="password" id="regPass" required minlength="5" placeholder="En az 5 karakter"></div>
+      <div class="auth-error" id="regError"></div>
+      <button type="submit" class="btn-primary">Hesap Oluştur</button>
+    </form>
+  </div>
+</div>
+
+<!-- SIDEBAR -->
+<nav id="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-name">Tüketici<span>Sim</span></div>
+    <div class="brand-sub">İktisat Analiz Platformu</div>
+  </div>
+
+  <div class="nav-section-label">Ana Menü</div>
+  <div class="nav-item active" onclick="navigate('dashboard')"><span class="nav-icon">📊</span><span>Dashboard</span></div>
+  <div class="nav-item" onclick="navigate('simulator')"><span class="nav-icon">⚖️</span><span>Simülatör</span></div>
+  <div class="nav-item" onclick="navigate('graphics')"><span class="nav-icon">📈</span><span>Grafik Analizi</span></div>
+  <div class="nav-item" onclick="navigate('inflation')"><span class="nav-icon">💸</span><span>Enflasyon</span></div>
+
+  <div class="nav-section-label" style="margin-top:.8rem">Kişisel</div>
+  <div class="nav-item" onclick="navigate('goals')"><span class="nav-icon">🎯</span><span>Hedefler</span></div>
+  <div class="nav-item" onclick="navigate('basket')"><span class="nav-icon">🛒</span><span>Harcama Sepeti</span></div>
+  <div class="nav-item" onclick="navigate('scenarios')"><span class="nav-icon">📁</span><span>Senaryolar</span></div>
+  <div class="nav-item" onclick="navigate('advisor')"><span class="nav-icon">🤖</span><span>Danışman</span></div>
+
+  <div class="nav-section-label" style="margin-top:.8rem" id="adminSection">Yönetim</div>
+  <div class="nav-item" onclick="navigate('admin')" id="adminNav"><span class="nav-icon">🛡️</span><span>Admin Panel</span></div>
+
+  <div class="sidebar-footer">
+    <div class="user-chip" onclick="logout()">
+      <div class="user-avatar" id="avatarEl">N</div>
+      <div>
+        <div class="user-name" id="sidebarUsername">Nehir</div>
+        <div class="user-role" id="sidebarRole">Kullanıcı</div>
+      </div>
+    </div>
+    <button class="theme-btn" onclick="toggleTheme()">🌓 Tema Değiştir</button>
+  </div>
+</nav>
+
+<!-- MAIN CONTENT -->
+<main id="main">
+
+  <!-- ═══ DASHBOARD ═══ -->
+  <section class="page active" id="page-dashboard">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Dashboard</div>
+        <div class="page-desc">Tüm analizlerinize genel bakış</div>
+      </div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card" style="--stat-color:var(--accent)">
+        <div class="stat-label">Toplam Analiz</div>
+        <div class="stat-value" id="statTotalSim">0</div>
+        <div class="stat-sub">Kayıtlı simülasyon</div>
+      </div>
+      <div class="stat-card" style="--stat-color:var(--green)">
+        <div class="stat-label">Kayıtlı Senaryo</div>
+        <div class="stat-value" id="statTotalScen">0</div>
+        <div class="stat-sub">Senaryo kaydı</div>
+      </div>
+      <div class="stat-card" style="--stat-color:var(--amber)">
+        <div class="stat-label">Son Bütçe</div>
+        <div class="stat-value" id="statLastBudget">—</div>
+        <div class="stat-sub">TL</div>
+      </div>
+      <div class="stat-card" style="--stat-color:var(--purple)">
+        <div class="stat-label">Aktif Hedef</div>
+        <div class="stat-value" id="statActiveGoals">0</div>
+        <div class="stat-sub">Devam eden</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Son Analizler</div>
+      <div id="recentSimsList">
+        <div class="empty-state"><div class="icon">📭</div><p>Henüz analiz yapmadınız. Simülatörü deneyin!</p></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Hedef İlerlemeleri</div>
+      <div id="dashGoalsList">
+        <div class="empty-state"><div class="icon">🎯</div><p>Henüz hedef eklemediniz.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ SIMULATOR ═══ -->
+  <section class="page" id="page-simulator">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Tüketici Davranışı Simülatörü</div>
+        <div class="page-desc">Bütçe kısıtı altında maksimum tüketim kombinasyonlarını hesaplayın</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Parametreler</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Bütçe (TL)</label>
+          <input type="number" id="simBudget" value="1000" min="1" placeholder="1000">
+          <div class="form-hint">Kullanılabilir toplam gelir</div>
+        </div>
+        <div class="form-group">
+          <label>Analiz Başlığı</label>
+          <input type="text" id="simTitle" placeholder="örn: Aylık Gıda Analizi">
+        </div>
+        <div class="form-group">
+          <label>X Malı Adı</label>
+          <input type="text" id="simXName" value="Ekmek" placeholder="Ürün X">
+        </div>
+        <div class="form-group">
+          <label>X Malı Fiyatı (TL)</label>
+          <input type="number" id="simPx" value="10" min="0.01" step="0.01" placeholder="10">
+        </div>
+        <div class="form-group">
+          <label>Y Malı Adı</label>
+          <input type="text" id="simYName" value="Süt" placeholder="Ürün Y">
+        </div>
+        <div class="form-group">
+          <label>Y Malı Fiyatı (TL)</label>
+          <input type="number" id="simPy" value="25" min="0.01" step="0.01" placeholder="25">
+        </div>
+      </div>
+      <div class="flex-end" style="margin-top:1rem;gap:.7rem;display:flex">
+        <button class="btn btn-ghost" onclick="loadReadyScenario()">📂 Hazır Senaryo Yükle</button>
+        <button class="btn btn-accent" onclick="runSimulation()">▶ Hesapla</button>
+      </div>
+    </div>
+
+    <div class="card" id="simResultCard" style="display:none">
+      <div class="card-title" id="simResultTitle">Sonuçlar</div>
+      <div class="flex-gap" style="margin-bottom:1rem">
+        <div class="badge badge-blue" id="simMaxXBadge"></div>
+        <div class="badge badge-green" id="simMaxYBadge"></div>
+        <div class="badge badge-amber" id="simOptimalBadge"></div>
+      </div>
+      <div class="combo-table-wrap table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>X Miktarı (<span id="thXName">X</span>)</th>
+              <th>Y Miktarı (<span id="thYName">Y</span>)</th>
+              <th>Toplam Harcama (TL)</th>
+              <th>Kalan Bütçe (TL)</th>
+              <th>Durum</th>
+            </tr>
+          </thead>
+          <tbody id="simTableBody"></tbody>
+        </table>
+      </div>
+      <div class="flex-gap" style="margin-top:1rem">
+        <button class="btn btn-green btn-sm" onclick="saveSimulation()">💾 Analizi Kaydet</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ GRAPHICS ═══ -->
+  <section class="page" id="page-graphics">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Grafik Analizi</div>
+        <div class="page-desc">Bütçe doğrusu, kayıtsızlık eğrisi, gelir ve fiyat etkileri</div>
+      </div>
+      <div>
+        <label style="display:flex;align-items:center;gap:.5rem;font-size:.85rem;cursor:pointer">
+          <input type="checkbox" id="academicMode" onchange="toggleAcademic()"> Akademik Mod
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Model Parametreleri</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Bütçe / Gelir (TL)</label>
+          <input type="range" id="grIncome" min="500" max="100000" value="5000" oninput="updateGrLabel('grIncome','grIncomeVal')">
+          <div style="display:flex;justify-content:space-between;font-size:.78rem;color:var(--text-3)">
+            <span>500 TL</span><span id="grIncomeVal" style="color:var(--accent);font-weight:700">5.000 TL</span><span>100.000 TL</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>α (X tercihi)</label>
+          <input type="range" id="grAlpha" min="0.1" max="0.9" step="0.05" value="0.5" oninput="updateGrLabel('grAlpha','grAlphaVal',2)">
+          <div style="text-align:right;font-size:.78rem"><span id="grAlphaVal" style="color:var(--accent)">0.50</span></div>
+        </div>
+        <div class="form-group">
+          <label>Px — X Malı Fiyatı (TL)</label>
+          <input type="number" id="grPx" value="20" min="1">
+        </div>
+        <div class="form-group">
+          <label>Py — Y Malı Fiyatı (TL)</label>
+          <input type="number" id="grPy" value="40" min="1">
+        </div>
+        <div class="form-group">
+          <label>Yeni Px (Fiyat Değişimi)</label>
+          <input type="number" id="grPxNew" value="30" min="1">
+        </div>
+        <div class="form-group">
+          <label>X Malı Adı</label>
+          <input type="text" id="grXName" value="X Malı" placeholder="X">
+        </div>
+      </div>
+      <div class="flex-end" style="margin-top:1rem">
+        <button class="btn btn-accent" onclick="drawGraphics()">📊 Grafikleri Güncelle</button>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem" id="graphGrid">
+      <div class="card">
+        <div class="card-title">Bütçe Doğrusu & Kayıtsızlık Eğrisi</div>
+        <div class="chart-box"><canvas id="chartBudget"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Fiyat Değişimi Etkisi</div>
+        <div class="chart-box"><canvas id="chartPrice"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card" id="academicPanel" style="display:none">
+      <div class="card-title">🎓 Akademik Analiz</div>
+      <div id="academicContent" style="display:grid;grid-template-columns:1fr 1fr;gap:1.2rem"></div>
+    </div>
+  </section>
+
+  <!-- ═══ INFLATION ═══ -->
+  <section class="page" id="page-inflation">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Enflasyon & Satın Alma Gücü</div>
+        <div class="page-desc">Enflasyonun gerçek gelir ve tüketim üzerindeki etkisi</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Parametreler</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Mevcut Gelir (TL)</label>
+          <input type="number" id="infIncome" value="10000" min="1">
+        </div>
+        <div class="form-group">
+          <label>Enflasyon Oranı (%)</label>
+          <input type="number" id="infRate" value="60" min="0" max="999" step="0.1">
+        </div>
+        <div class="form-group">
+          <label>Süre</label>
+          <select id="infPeriod">
+            <option value="1">1 Yıl</option>
+            <option value="2">2 Yıl</option>
+            <option value="3">3 Yıl</option>
+            <option value="5">5 Yıl</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label>Ürünler (Ad:Fiyat formatında, virgülle ayırın)</label>
+          <input type="text" id="infProducts" value="Ekmek:10, Süt:25, Peynir:80, Yoğurt:30" placeholder="Ürün:Fiyat, ...">
+        </div>
+      </div>
+      <div class="flex-end" style="margin-top:1rem">
+        <button class="btn btn-accent" onclick="runInflation()">Analiz Et</button>
+      </div>
+    </div>
+
+    <div id="inflationResult" style="display:none">
+      <div class="inflation-grid">
+        <div class="card">
+          <div class="card-title">Gelir Satın Alma Gücü</div>
+          <div class="chart-box"><canvas id="chartInflation"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Ürün Satın Alma Karşılaştırması</div>
+          <div class="table-wrap"><table><thead><tr><th>Ürün</th><th>Eski Fiyat</th><th>Yeni Fiyat</th><th>Önce (adet)</th><th>Sonra (adet)</th><th>Kayıp</th></tr></thead><tbody id="infTableBody"></tbody></table></div>
+        </div>
+      </div>
+      <div class="stats-grid" style="margin-top:1rem">
+        <div class="stat-card" style="--stat-color:var(--red)"><div class="stat-label">Reel Gelir</div><div class="stat-value" id="infRealIncome">—</div><div class="stat-sub">TL değer</div></div>
+        <div class="stat-card" style="--stat-color:var(--amber)"><div class="stat-label">Satın Alma Gücü Kaybı</div><div class="stat-value" id="infLoss">—</div><div class="stat-sub">%</div></div>
+        <div class="stat-card" style="--stat-color:var(--green)"><div class="stat-label">Gerekli Gelir</div><div class="stat-value" id="infNeeded">—</div><div class="stat-sub">Aynı gücü korumak için</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ GOALS ═══ -->
+  <section class="page" id="page-goals">
+    <div class="page-header">
+      <div><div class="page-title">Tasarruf Hedefleri</div><div class="page-desc">Finansal hedeflerinizi takip edin</div></div>
+      <button class="btn btn-accent" onclick="showGoalModal()">+ Yeni Hedef</button>
+    </div>
+
+    <div class="card" id="goalFormCard" style="display:none">
+      <div class="card-title">Yeni Hedef Ekle</div>
+      <div class="form-grid">
+        <div class="form-group"><label>Hedef Başlığı</label><input type="text" id="goalTitle" placeholder="örn: Laptop Tasarrufu"></div>
+        <div class="form-group"><label>Hedef Tutar (TL)</label><input type="number" id="goalTarget" min="1" placeholder="5000"></div>
+        <div class="form-group"><label>Mevcut Birikim (TL)</label><input type="number" id="goalCurrent" min="0" value="0" placeholder="0"></div>
+        <div class="form-group"><label>Hedef Tarih</label><input type="date" id="goalDate"></div>
+      </div>
+      <div class="flex-gap" style="margin-top:1rem">
+        <button class="btn btn-ghost" onclick="hideGoalModal()">İptal</button>
+        <button class="btn btn-accent" onclick="addGoal()">Kaydet</button>
+      </div>
+    </div>
+
+    <div id="goalsList" style="display:flex;flex-direction:column;gap:.8rem"></div>
+  </section>
+
+  <!-- ═══ BASKET ═══ -->
+  <section class="page" id="page-basket">
+    <div class="page-header">
+      <div><div class="page-title">Harcama Sepeti</div><div class="page-desc">Ürünleri seçin ve bütçenizi takip edin</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+      <div class="card">
+        <div class="card-title">Bütçe & Ürün Ekle</div>
+        <div class="form-grid">
+          <div class="form-group full"><label>Sepet Bütçesi (TL)</label><input type="number" id="basketBudget" value="1000" min="1" oninput="updateBasketStats()"></div>
+          <div class="form-group"><label>Ürün Adı</label><input type="text" id="basketItemName" placeholder="örn: Peynir"></div>
+          <div class="form-group"><label>Birim Fiyat (TL)</label><input type="number" id="basketItemPrice" min="0.01" step="0.01" placeholder="50"></div>
+          <div class="form-group"><label>Miktar</label><input type="number" id="basketItemQty" value="1" min="1"></div>
+        </div>
+        <div class="flex-end" style="margin-top:.8rem">
+          <button class="btn btn-accent" onclick="addBasketItem()">+ Ekle</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Sepet İçeriği</div>
+        <div id="basketItems">
+          <div class="empty-state" style="padding:1.5rem"><div class="icon">🛒</div><p>Sepet boş</p></div>
+        </div>
+        <div class="basket-total-bar" id="basketTotalBar" style="display:none">
+          <div>
+            <div style="font-size:.78rem;color:var(--text-2)">Toplam</div>
+            <div id="basketTotal">0 TL</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:.78rem;color:var(--text-2)">Kalan</div>
+            <div id="basketRemaining" style="color:var(--green)">0 TL</div>
+          </div>
+        </div>
+        <div style="margin-top:.8rem">
+          <div class="progress-bar"><div class="progress-fill" id="basketProgress" style="background:var(--accent);width:0%"></div></div>
+          <div style="font-size:.73rem;color:var(--text-3);margin-top:.3rem" id="basketPct">%0 kullanıldı</div>
+        </div>
+        <div class="flex-end" style="margin-top:.8rem;gap:.5rem">
+          <button class="btn btn-ghost btn-sm" onclick="clearBasket()">Temizle</button>
+          <button class="btn btn-green btn-sm" onclick="saveBasket()">💾 Kaydet</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ SCENARIOS ═══ -->
+  <section class="page" id="page-scenarios">
+    <div class="page-header">
+      <div><div class="page-title">Senaryolar</div><div class="page-desc">Kayıtlı analizler ve hazır senaryolar</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Hazır Senaryolar</div>
+      <div style="display:flex;flex-direction:column;gap:.6rem" id="readyScenarios"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Kaydedilen Senaryolarım</div>
+      <div style="display:flex;flex-direction:column;gap:.6rem" id="savedScenariosList">
+        <div class="empty-state"><div class="icon">📁</div><p>Henüz senaryo kaydedilmedi.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ ADVISOR ═══ -->
+  <section class="page" id="page-advisor">
+    <div class="page-header">
+      <div><div class="page-title">Yapay Zeka Ekonomik Danışman</div><div class="page-desc">Bütçe durumunuza göre kişiselleştirilmiş tavsiyeler alın</div></div>
+    </div>
+    <div class="card">
+      <div class="chat-window" id="chatWindow"></div>
+      <div class="chat-input-row">
+        <input type="text" id="chatInput" placeholder="Mesajınızı yazın… (örn: bütçemi nasıl optimize ederim?)" onkeydown="if(event.key==='Enter')sendChat()">
+        <button class="btn btn-accent" onclick="sendChat()">Gönder</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ ADMIN ═══ -->
+  <section class="page" id="page-admin">
+    <div class="page-header">
+      <div><div class="page-title">🛡️ Admin Panel</div><div class="page-desc">Sistem istatistikleri ve kullanıcı yönetimi</div></div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card admin-stat"><div class="stat-label">Toplam Kullanıcı</div><div class="stat-value" id="adminUserCount">0</div><div class="stat-sub">Kayıtlı</div></div>
+      <div class="stat-card" style="--stat-color:var(--green)"><div class="stat-label">Toplam Simülasyon</div><div class="stat-value" id="adminSimCount">0</div></div>
+      <div class="stat-card" style="--stat-color:var(--amber)"><div class="stat-label">Toplam Senaryo</div><div class="stat-value" id="adminScenCount">0</div></div>
+      <div class="stat-card" style="--stat-color:var(--accent)"><div class="stat-label">Toplam Hedef</div><div class="stat-value" id="adminGoalCount">0</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Kullanıcı Listesi</div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>#</th><th>Kullanıcı Adı</th><th>E-posta</th><th>Rol</th><th>Kayıt Tarihi</th><th>İşlem</th></tr></thead>
+        <tbody id="adminUserTable"></tbody>
+      </table></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Admin Logları</div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Zaman</th><th>Admin</th><th>İşlem</th><th>IP</th></tr></thead>
+        <tbody id="adminLogTable"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+</main>
+
+<div id="toast"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   DATABASE (localStorage simulated)
+═══════════════════════════════════════════════════════ */
+const DB = {
+  get(key) { try { return JSON.parse(localStorage.getItem(key)) || null; } catch { return null; } },
+  set(key, val) { localStorage.setItem(key, JSON.stringify(val)); },
+  users() { return this.get('db_users') || [
+    { id:1, username:'admin', email:'admin@sim.edu', password:'admin123', role:'admin', created_at: new Date().toISOString() },
+    { id:2, username:'nehir', email:'nehir@kocaeli.edu.tr', password:'12345', role:'user', created_at: new Date().toISOString() }
+  ]; },
+  saveUsers(u) { this.set('db_users', u); },
+  simulations()  { return this.get('db_simulations')  || []; },
+  saveSims(d)    { this.set('db_simulations', d); },
+  scenarios()    { return this.get('db_scenarios')    || []; },
+  saveScens(d)   { this.set('db_scenarios', d); },
+  goals()        { return this.get('db_goals')        || []; },
+  saveGoals(d)   { this.set('db_goals', d); },
+  baskets()      { return this.get('db_baskets')      || []; },
+  saveBaskets(d) { this.set('db_baskets', d); },
+  adminLogs()    { return this.get('db_admin_logs')   || []; },
+  saveLogs(d)    { this.set('db_admin_logs', d); },
+};
+
+/* ═══════════════════════════════════════════════════════
+   AUTH
+═══════════════════════════════════════════════════════ */
+let currentUser = null;
+
+function switchAuthTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach((t,i) => t.classList.toggle('active', (i===0 && tab==='login') || (i===1 && tab==='register')));
+  document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
+  document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
+}
+
+function handleLogin(e) {
+  e.preventDefault();
+  const u = document.getElementById('loginUser').value.trim();
+  const p = document.getElementById('loginPass').value;
+  const users = DB.users();
+  const user = users.find(x => x.username === u && x.password === p);
+  if (!user) { document.getElementById('loginError').style.display='block'; return; }
+  document.getElementById('loginError').style.display='none';
+  loginSuccess(user);
+}
+
+function handleRegister(e) {
+  e.preventDefault();
+  const u = document.getElementById('regUser').value.trim();
+  const em = document.getElementById('regEmail').value.trim();
+  const p = document.getElementById('regPass').value;
+  const users = DB.users();
+  if (users.find(x => x.username===u)) { document.getElementById('regError').textContent='Bu kullanıcı adı alınmış.'; document.getElementById('regError').style.display='block'; return; }
+  const newUser = { id: Date.now(), username:u, email:em, password:p, role:'user', created_at:new Date().toISOString() };
+  users.push(newUser);
+  DB.saveUsers(users);
+  loginSuccess(newUser);
+}
+
+function loginSuccess(user) {
+  currentUser = user;
+  document.getElementById('authOverlay').style.display = 'none';
+  document.getElementById('sidebarUsername').textContent = user.username;
+  document.getElementById('sidebarRole').textContent = user.role === 'admin' ? 'Yönetici' : 'Kullanıcı';
+  document.getElementById('avatarEl').textContent = user.username[0].toUpperCase();
+  document.getElementById('adminSection').style.display = user.role==='admin' ? '' : 'none';
+  document.getElementById('adminNav').style.display = user.role==='admin' ? '' : 'none';
+  refreshDashboard();
+  initReadyScenarios();
+  initChat();
+  drawGraphics();
+  toast('Hoş geldiniz, ' + user.username + '! 👋');
+}
+
+function logout() {
+  currentUser = null;
+  document.getElementById('authOverlay').style.display = 'flex';
+  document.getElementById('loginUser').value = '';
+  document.getElementById('loginPass').value = '';
+}
+
+/* ═══════════════════════════════════════════════════════
+   NAVIGATION
+═══════════════════════════════════════════════════════ */
+function navigate(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.getAttribute('onclick')?.includes("'" + page + "'")) n.classList.add('active');
+  });
+  if (page === 'dashboard') refreshDashboard();
+  if (page === 'admin') refreshAdmin();
+  if (page === 'goals') renderGoals();
+  if (page === 'basket') renderBasket();
+  if (page === 'scenarios') renderScenarios();
+}
+
+/* ═══════════════════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════════════════ */
+function toast(msg, type='') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.borderColor = type==='error' ? 'var(--red)' : type==='success' ? 'var(--green)' : 'var(--border)';
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+/* ═══════════════════════════════════════════════════════
+   THEME
+═══════════════════════════════════════════════════════ */
+function toggleTheme() {
+  const html = document.documentElement;
+  html.dataset.theme = html.dataset.theme === 'dark' ? 'light' : 'dark';
+}
+
+/* ═══════════════════════════════════════════════════════
+   DASHBOARD
+═══════════════════════════════════════════════════════ */
+function refreshDashboard() {
+  if (!currentUser) return;
+  const sims = DB.simulations().filter(s => s.user_id === currentUser.id);
+  const scens = DB.scenarios().filter(s => s.user_id === currentUser.id);
+  const goals = DB.goals().filter(g => g.user_id === currentUser.id && g.status === 'active');
+  document.getElementById('statTotalSim').textContent = sims.length;
+  document.getElementById('statTotalScen').textContent = scens.length;
+  document.getElementById('statLastBudget').textContent = sims.length ? fmt(sims[sims.length-1].budget) : '—';
+  document.getElementById('statActiveGoals').textContent = goals.length;
+
+  const recEl = document.getElementById('recentSimsList');
+  if (!sims.length) { recEl.innerHTML = '<div class="empty-state"><div class="icon">📭</div><p>Henüz analiz yapmadınız.</p></div>'; }
+  else {
+    recEl.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Başlık</th><th>Bütçe</th><th>X Malı</th><th>Y Malı</th><th>Tarih</th></tr></thead><tbody>' +
+      sims.slice(-5).reverse().map(s => `<tr><td>${s.title||'—'}</td><td class="tag">${fmt(s.budget)} TL</td><td>${s.x_name} (${fmt(s.px)} TL)</td><td>${s.y_name} (${fmt(s.py)} TL)</td><td style="color:var(--text-3);font-size:.8rem">${fmtDate(s.created_at)}</td></tr>`).join('') +
+    '</tbody></table></div>';
+  }
+
+  const goalsEl = document.getElementById('dashGoalsList');
+  const allGoals = DB.goals().filter(g => g.user_id === currentUser.id);
+  if (!allGoals.length) { goalsEl.innerHTML = '<div class="empty-state"><div class="icon">🎯</div><p>Henüz hedef eklemediniz.</p></div>'; }
+  else {
+    goalsEl.innerHTML = '<div style="display:flex;flex-direction:column;gap:.8rem">' +
+      allGoals.slice(-4).map(g => {
+        const pct = Math.min(100, Math.round(g.current_amount / g.target_amount * 100));
+        return `<div><div style="display:flex;justify-content:space-between;margin-bottom:.35rem"><span style="font-size:.88rem;font-weight:600">${g.title}</span><span class="badge ${g.status==='completed'?'badge-green':g.status==='failed'?'badge-red':'badge-blue'}">${g.status==='completed'?'✓ Tamamlandı':g.status==='failed'?'✗ Başarısız':'Devam'}</span></div><div class="progress-bar"><div class="progress-fill" style="background:${pct>=100?'var(--green)':'var(--accent)'};width:${pct}%"></div></div><div style="display:flex;justify-content:space-between;font-size:.75rem;color:var(--text-3);margin-top:.3rem"><span>${fmt(g.current_amount)} TL / ${fmt(g.target_amount)} TL</span><span>%${pct}</span></div></div>`;
+      }).join('') + '</div>';
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   SIMULATOR
+═══════════════════════════════════════════════════════ */
+let lastSimData = null;
+
+function runSimulation() {
+  const budget = parseFloat(document.getElementById('simBudget').value);
+  const px = parseFloat(document.getElementById('simPx').value);
+  const py = parseFloat(document.getElementById('simPy').value);
+  const xName = document.getElementById('simXName').value || 'X';
+  const yName = document.getElementById('simYName').value || 'Y';
+  if (!budget||!px||!py||isNaN(budget)||isNaN(px)||isNaN(py)) { toast('Lütfen geçerli değerler girin.','error'); return; }
+
+  const maxX = Math.floor(budget / px);
+  const maxY = Math.floor(budget / py);
+  const rows = [];
+  for (let x = 0; x <= maxX; x++) {
+    const costX = x * px;
+    const remainAfterX = budget - costX;
+    const y = Math.floor(remainAfterX / py);
+    const total = costX + y * py;
+    rows.push({ x, y, total, remaining: budget - total });
+  }
+
+  // Optimal (max utility assuming equal weights = max X*Y)
+  let optIdx = 0, optUtil = -1;
+  rows.forEach((r,i) => { const u = r.x * r.y; if (u > optUtil) { optUtil = u; optIdx = i; } });
+
+  document.getElementById('simResultCard').style.display = '';
+  document.getElementById('simResultTitle').textContent = `Analiz Sonuçları — Bütçe: ${fmt(budget)} TL`;
+  document.getElementById('thXName').textContent = xName;
+  document.getElementById('thYName').textContent = yName;
+  document.getElementById('simMaxXBadge').textContent = `Max ${xName}: ${maxX} adet`;
+  document.getElementById('simMaxYBadge').textContent = `Max ${yName}: ${maxY} adet`;
+  document.getElementById('simOptimalBadge').textContent = `Optimal: ${rows[optIdx].x} ${xName} + ${rows[optIdx].y} ${yName}`;
+
+  const tbody = document.getElementById('simTableBody');
+  tbody.innerHTML = rows.map((r,i) => `
+    <tr class="${i===optIdx?'highlight-row':''}">
+      <td>${r.x}</td><td>${r.y}</td>
+      <td><span class="tag">${fmt(r.total)} TL</span></td>
+      <td style="color:${r.remaining>0?'var(--green)':'var(--text-3)'}">${fmt(r.remaining)} TL</td>
+      <td>${i===optIdx?'<span class="badge badge-blue">★ Optimal</span>':r.remaining===0?'<span class="badge badge-green">Tam Harcama</span>':'<span class="badge" style="background:var(--bg-card);color:var(--text-3)">—</span>'}</td>
+    </tr>`).join('');
+
+  lastSimData = { budget, px, py, x_name:xName, y_name:yName, rows, optIdx };
+  toast('Analiz tamamlandı! ✔', 'success');
+}
+
+function saveSimulation() {
+  if (!lastSimData || !currentUser) return;
+  const title = document.getElementById('simTitle').value || 'Adsız Analiz';
+  const sims = DB.simulations();
+  sims.push({ id:Date.now(), user_id:currentUser.id, title, budget:lastSimData.budget, px:lastSimData.px, py:lastSimData.py, x_name:lastSimData.x_name, y_name:lastSimData.y_name, created_at:new Date().toISOString() });
+  DB.saveSims(sims);
+  // also save as scenario
+  const scens = DB.scenarios();
+  scens.push({ id:Date.now(), user_id:currentUser.id, name:title, budget:lastSimData.budget, px:lastSimData.px, py:lastSimData.py, x_name:lastSimData.x_name, y_name:lastSimData.y_name, is_favorite:false, created_at:new Date().toISOString() });
+  DB.saveScens(scens);
+  toast('Analiz kaydedildi!', 'success');
+  refreshDashboard();
+}
+
+function loadReadyScenario() {
+  const ready = getReadyScenariosData();
+  const r = ready[Math.floor(Math.random() * ready.length)];
+  document.getElementById('simBudget').value = r.budget;
+  document.getElementById('simPx').value = r.px;
+  document.getElementById('simPy').value = r.py;
+  document.getElementById('simXName').value = r.x_name;
+  document.getElementById('simYName').value = r.y_name;
+  document.getElementById('simTitle').value = r.name;
+  toast('Senaryo yüklendi: ' + r.name);
+}
+
+/* ═══════════════════════════════════════════════════════
+   CHARTS
+═══════════════════════════════════════════════════════ */
+let chartBudget, chartPrice, chartInflation;
+
+function updateGrLabel(rangeId, labelId, decimals=0) {
+  const v = parseFloat(document.getElementById(rangeId).value);
+  document.getElementById(labelId).textContent = decimals ? v.toFixed(decimals) : fmt(v);
+  drawGraphics();
+}
+
+function drawGraphics() {
+  const I = parseFloat(document.getElementById('grIncome').value) || 5000;
+  const alpha = parseFloat(document.getElementById('grAlpha').value) || 0.5;
+  const beta = 1 - alpha;
+  const Px = parseFloat(document.getElementById('grPx').value) || 20;
+  const Py = parseFloat(document.getElementById('grPy').value) || 40;
+  const PxNew = parseFloat(document.getElementById('grPxNew').value) || 30;
+  const xLabel = document.getElementById('grXName').value || 'X';
+
+  // Optimal points
+  const Xa = (alpha / (alpha + beta)) * (I / Px);
+  const Ya = (beta / (alpha + beta)) * (I / Py);
+  const Xc = (alpha / (alpha + beta)) * (I / PxNew);
+  const Yc = (beta / (alpha + beta)) * (I / Py);
+  const Ua = Math.pow(Xa, alpha) * Math.pow(Ya, beta);
+
+  // Budget line points
+  const budgetPts = [{x:0, y:I/Py}, {x:I/Px, y:0}];
+  // Indifference curve (constant U = Ua)
+  const icPts = [];
+  const maxXIc = I/Px * 1.5;
+  for (let x = 0.5; x <= maxXIc; x += maxXIc/60) {
+    const y = Math.pow(Ua / Math.pow(x, alpha), 1/beta);
+    if (y > 0 && y < I/Py*2) icPts.push({x, y});
+  }
+
+  // Draw budget + IC chart
+  if (chartBudget) chartBudget.destroy();
+  const ctx1 = document.getElementById('chartBudget').getContext('2d');
+  chartBudget = new Chart(ctx1, {
+    type:'scatter',
+    data: { datasets: [
+      { label:'Bütçe Doğrusu', data:budgetPts, showLine:true, borderColor:'#3B82F6', backgroundColor:'transparent', borderWidth:2, pointRadius:5, pointBackgroundColor:'#3B82F6' },
+      { label:'Kayıtsızlık Eğrisi', data:icPts, showLine:true, borderColor:'#10B981', backgroundColor:'transparent', borderWidth:2, pointRadius:0 },
+      { label:'Optimal Nokta (A)', data:[{x:Xa, y:Ya}], pointRadius:9, pointBackgroundColor:'#F59E0B', borderColor:'#F59E0B', borderWidth:2 },
+    ]},
+    options: chartOpts('X Miktarı', 'Y Miktarı')
+  });
+
+  // Price change chart
+  const budgetOld = [{x:0, y:I/Py},{x:I/Px, y:0}];
+  const budgetNew = [{x:0, y:I/Py},{x:I/PxNew, y:0}];
+  const icOldPts = icPts;
+  const UcVal = Math.pow(Xc, alpha) * Math.pow(Yc, beta);
+  const icNewPts = [];
+  const maxXIc2 = I/PxNew * 1.5;
+  for (let x = 0.5; x <= maxXIc2; x += maxXIc2/60) {
+    const y = Math.pow(UcVal / Math.pow(x, alpha), 1/beta);
+    if (y > 0 && y < I/Py*2) icNewPts.push({x, y});
+  }
+
+  // Hicksian substitution (B point)
+  const Xb = Math.pow(Ua * Math.pow(beta * PxNew / (alpha * Py), beta), 1/(alpha+beta));
+  const Yb = (beta * PxNew / (alpha * Py)) * Xb;
+
+  if (chartPrice) chartPrice.destroy();
+  const ctx2 = document.getElementById('chartPrice').getContext('2d');
+  chartPrice = new Chart(ctx2, {
+    type:'scatter',
+    data: { datasets: [
+      { label:'Eski Bütçe Doğrusu', data:budgetOld, showLine:true, borderColor:'#3B82F6', backgroundColor:'transparent', borderWidth:2, borderDash:[6,3], pointRadius:0 },
+      { label:'Yeni Bütçe Doğrusu', data:budgetNew, showLine:true, borderColor:'#8B5CF6', backgroundColor:'transparent', borderWidth:2, pointRadius:0 },
+      { label:'Eski IC', data:icOldPts, showLine:true, borderColor:'#10B981', backgroundColor:'transparent', borderWidth:1.5, borderDash:[4,3], pointRadius:0 },
+      { label:'Yeni IC', data:icNewPts, showLine:true, borderColor:'#F59E0B', backgroundColor:'transparent', borderWidth:1.5, pointRadius:0 },
+      { label:`A (Başlangıç)`, data:[{x:Xa, y:Ya}], pointRadius:9, pointBackgroundColor:'#3B82F6', borderColor:'#fff', borderWidth:2 },
+      { label:`B (İkame)`, data:[{x:Xb, y:Yb}], pointRadius:9, pointBackgroundColor:'#10B981', borderColor:'#fff', borderWidth:2 },
+      { label:`C (Son Durum)`, data:[{x:Xc, y:Yc}], pointRadius:9, pointBackgroundColor:'#EF4444', borderColor:'#fff', borderWidth:2 },
+    ]},
+    options: chartOpts(`${xLabel} Miktarı`, 'Y Miktarı')
+  });
+
+  // Academic panel
+  if (document.getElementById('academicMode').checked) {
+    const subEff = Xb - Xa;
+    const incEff = Xc - Xb;
+    const totEff = Xc - Xa;
+    const MRS = (alpha / beta) * (Ya / Xa);
+    document.getElementById('academicContent').innerHTML = `
+      <div class="card" style="padding:1rem">
+        <div style="font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--text-2);margin-bottom:.8rem;font-weight:700">Hicks Ayrıştırması</div>
+        <table style="width:100%;font-size:.85rem">
+          <tr><td style="color:var(--text-2);padding:.3rem 0">A Noktası (Başlangıç)</td><td style="text-align:right;font-family:var(--font-mono)">(${Xa.toFixed(2)}, ${Ya.toFixed(2)})</td></tr>
+          <tr><td style="color:var(--text-2);padding:.3rem 0">B Noktası (Hicksian)</td><td style="text-align:right;font-family:var(--font-mono)">(${Xb.toFixed(2)}, ${Yb.toFixed(2)})</td></tr>
+          <tr><td style="color:var(--text-2);padding:.3rem 0">C Noktası (Son Durum)</td><td style="text-align:right;font-family:var(--font-mono)">(${Xc.toFixed(2)}, ${Yc.toFixed(2)})</td></tr>
+          <tr><td style="color:var(--green);padding:.3rem 0;font-weight:600">İkame Etkisi (SE)</td><td style="text-align:right;font-family:var(--font-mono);color:var(--green)">${subEff.toFixed(3)}</td></tr>
+          <tr><td style="color:var(--amber);padding:.3rem 0;font-weight:600">Gelir Etkisi (IE)</td><td style="text-align:right;font-family:var(--font-mono);color:var(--amber)">${incEff.toFixed(3)}</td></tr>
+          <tr><td style="color:var(--accent);padding:.3rem 0;font-weight:600">Toplam Etki</td><td style="text-align:right;font-family:var(--font-mono);color:var(--accent)">${totEff.toFixed(3)}</td></tr>
+        </table>
+      </div>
+      <div class="card" style="padding:1rem">
+        <div style="font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--text-2);margin-bottom:.8rem;font-weight:700">Cobb-Douglas Analizi</div>
+        <table style="width:100%;font-size:.85rem">
+          <tr><td style="color:var(--text-2);padding:.3rem 0">U(X,Y) = X<sup>α</sup>·Y<sup>β</sup></td><td style="text-align:right;font-family:var(--font-mono)">α=${alpha.toFixed(2)}, β=${beta.toFixed(2)}</td></tr>
+          <tr><td style="color:var(--text-2);padding:.3rem 0">Başlangıç Faydası (Ua)</td><td style="text-align:right;font-family:var(--font-mono)">${Ua.toFixed(4)}</td></tr>
+          <tr><td style="color:var(--text-2);padding:.3rem 0">MRS = (α/β)·(Y/X)</td><td style="text-align:right;font-family:var(--font-mono)">${MRS.toFixed(4)}</td></tr>
+          <tr><td style="color:var(--text-2);padding:.3rem 0">Fiyat Oranı Px/Py</td><td style="text-align:right;font-family:var(--font-mono)">${(Px/Py).toFixed(4)}</td></tr>
+          <tr><td style="color:var(--text-2);padding:.3rem 0">X* optimal</td><td style="text-align:right;font-family:var(--font-mono)">${Xa.toFixed(4)}</td></tr>
+          <tr><td style="color:var(--text-2);padding:.3rem 0">Y* optimal</td><td style="text-align:right;font-family:var(--font-mono)">${Ya.toFixed(4)}</td></tr>
+        </table>
+      </div>`;
+  }
+}
+
+function chartOpts(xLabel, yLabel) {
+  return {
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{ labels:{ color:'#94A3B8', font:{size:11} } } },
+    scales: {
+      x:{ title:{display:true,text:xLabel,color:'#94A3B8',font:{size:11}}, ticks:{color:'#64748B'}, grid:{color:'rgba(100,116,139,.15)'} },
+      y:{ title:{display:true,text:yLabel,color:'#94A3B8',font:{size:11}}, ticks:{color:'#64748B'}, grid:{color:'rgba(100,116,139,.15)'} }
+    }
+  };
+}
+
+function toggleAcademic() {
+  const on = document.getElementById('academicMode').checked;
+  document.getElementById('academicPanel').style.display = on ? '' : 'none';
+  if (on) drawGraphics();
+}
+
+/* ═══════════════════════════════════════════════════════
+   INFLATION
+═══════════════════════════════════════════════════════ */
+function runInflation() {
+  const income = parseFloat(document.getElementById('infIncome').value) || 10000;
+  const rate = parseFloat(document.getElementById('infRate').value) || 60;
+  const years = parseInt(document.getElementById('infPeriod').value) || 1;
+  const productsRaw = document.getElementById('infProducts').value;
+
+  const cumulativeRate = Math.pow(1 + rate/100, years) - 1;
+  const realIncome = income / (1 + cumulativeRate);
+  const loss = (1 - 1/(1+cumulativeRate)) * 100;
+  const neededIncome = income * (1 + cumulativeRate);
+
+  document.getElementById('infRealIncome').textContent = fmt(Math.round(realIncome));
+  document.getElementById('infLoss').textContent = loss.toFixed(1) + '%';
+  document.getElementById('infNeeded').textContent = fmt(Math.round(neededIncome)) + ' TL';
+  document.getElementById('inflationResult').style.display = '';
+
+  // Parse products
+  const products = productsRaw.split(',').map(p => {
+    const parts = p.trim().split(':');
+    return { name: parts[0]?.trim() || '?', price: parseFloat(parts[1]) || 1 };
+  }).filter(p => p.price > 0);
+
+  const tbody = document.getElementById('infTableBody');
+  tbody.innerHTML = products.map(p => {
+    const newPrice = p.price * (1 + cumulativeRate);
+    const before = Math.floor(income / p.price);
+    const after = Math.floor(income / newPrice);
+    const lossAmt = before - after;
+    return `<tr>
+      <td>${p.name}</td>
+      <td>${fmt(p.price)} TL</td>
+      <td style="color:var(--red)">${fmt(newPrice.toFixed(2))} TL</td>
+      <td>${before}</td>
+      <td>${after}</td>
+      <td><span class="badge badge-red">-${lossAmt}</span></td>
+    </tr>`;
+  }).join('');
+
+  // Income erosion chart
+  const labels = Array.from({length:years+1}, (_,i) => i===0 ? 'Şimdi' : `${i}. Yıl`);
+  const nomData = labels.map((_,i) => income);
+  const realData = labels.map((_,i) => income / Math.pow(1+rate/100, i));
+
+  if (chartInflation) chartInflation.destroy();
+  const ctx = document.getElementById('chartInflation').getContext('2d');
+  chartInflation = new Chart(ctx, {
+    type:'line',
+    data: {
+      labels,
+      datasets: [
+        { label:'Nominal Gelir', data:nomData, borderColor:'#3B82F6', backgroundColor:'rgba(59,130,246,.1)', fill:true, tension:0 },
+        { label:'Reel Gelir', data:realData, borderColor:'#EF4444', backgroundColor:'rgba(239,68,68,.1)', fill:true, tension:0 }
+      ]
+    },
+    options: { responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{labels:{color:'#94A3B8',font:{size:11}}} },
+      scales: {
+        x:{ ticks:{color:'#64748B'}, grid:{color:'rgba(100,116,139,.15)'} },
+        y:{ ticks:{color:'#64748B',callback:v=>`${fmt(v)} TL`}, grid:{color:'rgba(100,116,139,.15)'} }
+      }
+    }
+  });
+}
+
+/* ═══════════════════════════════════════════════════════
+   GOALS
+═══════════════════════════════════════════════════════ */
+function showGoalModal() { document.getElementById('goalFormCard').style.display = ''; }
+function hideGoalModal() { document.getElementById('goalFormCard').style.display = 'none'; }
+
+function addGoal() {
+  const title = document.getElementById('goalTitle').value.trim();
+  const target = parseFloat(document.getElementById('goalTarget').value);
+  const current = parseFloat(document.getElementById('goalCurrent').value) || 0;
+  const date = document.getElementById('goalDate').value;
+  if (!title || !target) { toast('Lütfen başlık ve hedef tutar girin.','error'); return; }
+  const goals = DB.goals();
+  goals.push({ id:Date.now(), user_id:currentUser.id, title, target_amount:target, current_amount:current, target_date:date, status:'active', created_at:new Date().toISOString() });
+  DB.saveGoals(goals);
+  hideGoalModal();
+  renderGoals();
+  refreshDashboard();
+  toast('Hedef eklendi!', 'success');
+}
+
+function updateGoal(id, addAmt) {
+  const goals = DB.goals();
+  const g = goals.find(x => x.id === id);
+  if (!g) return;
+  g.current_amount = Math.min(g.target_amount, g.current_amount + addAmt);
+  if (g.current_amount >= g.target_amount) g.status = 'completed';
+  DB.saveGoals(goals);
+  renderGoals();
+  refreshDashboard();
+}
+
+function deleteGoal(id) {
+  DB.saveGoals(DB.goals().filter(g => g.id !== id));
+  renderGoals(); refreshDashboard();
+  toast('Hedef silindi.');
+}
+
+function renderGoals() {
+  if (!currentUser) return;
+  const goals = DB.goals().filter(g => g.user_id === currentUser.id);
+  const el = document.getElementById('goalsList');
+  if (!goals.length) { el.innerHTML = '<div class="empty-state"><div class="icon">🎯</div><p>Henüz hedef eklemediniz.</p></div>'; return; }
+  el.innerHTML = goals.map(g => {
+    const pct = Math.min(100, Math.round(g.current_amount / g.target_amount * 100));
+    const color = g.status==='completed' ? 'var(--green)' : pct > 60 ? 'var(--accent)' : 'var(--amber)';
+    return `<div class="goal-card">
+      <div class="goal-header">
+        <div class="goal-title">${g.title}</div>
+        <span class="badge ${g.status==='completed'?'badge-green':g.status==='failed'?'badge-red':'badge-blue'}">${g.status==='completed'?'✓ Tamamlandı':g.status==='failed'?'Başarısız':'Devam ediyor'}</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" style="background:${color};width:${pct}%"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:.8rem;color:var(--text-2)">
+        <span>${fmt(g.current_amount)} TL / ${fmt(g.target_amount)} TL</span>
+        <span>%${pct} ${g.target_date ? '| Hedef: '+g.target_date : ''}</span>
+      </div>
+      ${g.status==='active' ? `<div class="flex-gap"><input type="number" id="addAmt_${g.id}" placeholder="Eklenecek tutar" style="width:160px;padding:.4rem .7rem;background:var(--bg-base);border:1px solid var(--border);border-radius:var(--radius);color:var(--text-1);font-size:.85rem"><button class="btn btn-accent btn-sm" onclick="updateGoal(${g.id}, parseFloat(document.getElementById('addAmt_${g.id}').value)||0)">+ Ekle</button><button class="btn btn-danger btn-sm" onclick="deleteGoal(${g.id})">Sil</button></div>` : `<button class="btn btn-danger btn-sm" style="width:fit-content" onclick="deleteGoal(${g.id})">Sil</button>`}
+    </div>`;
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════════════════
+   BASKET
+═══════════════════════════════════════════════════════ */
+let basketItems = [];
+
+function addBasketItem() {
+  const name = document.getElementById('basketItemName').value.trim();
+  const price = parseFloat(document.getElementById('basketItemPrice').value);
+  const qty = parseInt(document.getElementById('basketItemQty').value) || 1;
+  if (!name || !price || isNaN(price)) { toast('Ürün adı ve fiyatı girin.','error'); return; }
+  basketItems.push({ id:Date.now(), name, price, qty });
+  renderBasket();
+  document.getElementById('basketItemName').value = '';
+  document.getElementById('basketItemPrice').value = '';
+  document.getElementById('basketItemQty').value = '1';
+}
+
+function removeBasketItem(id) { basketItems = basketItems.filter(i => i.id !== id); renderBasket(); }
+
+function renderBasket() {
+  const budget = parseFloat(document.getElementById('basketBudget').value) || 1000;
+  const el = document.getElementById('basketItems');
+  const totalEl = document.getElementById('basketTotalBar');
+
+  if (!basketItems.length) {
+    el.innerHTML = '<div class="empty-state" style="padding:1.5rem"><div class="icon">🛒</div><p>Sepet boş</p></div>';
+    totalEl.style.display = 'none';
+    document.getElementById('basketProgress').style.width = '0%';
+    document.getElementById('basketPct').textContent = '%0 kullanıldı';
+    return;
+  }
+
+  const total = basketItems.reduce((s,i) => s + i.price * i.qty, 0);
+  const remaining = budget - total;
+  const pct = Math.min(100, Math.round(total / budget * 100));
+
+  el.innerHTML = basketItems.map(item => `
+    <div class="basket-item">
+      <div>
+        <div style="font-weight:600;font-size:.88rem">${item.name}</div>
+        <div style="font-size:.75rem;color:var(--text-3)">${fmt(item.price)} TL × ${item.qty}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:.7rem">
+        <span class="tag">${fmt(item.price * item.qty)} TL</span>
+        <button class="btn btn-danger btn-sm" onclick="removeBasketItem(${item.id})">×</button>
+      </div>
+    </div>`).join('');
+
+  totalEl.style.display = 'flex';
+  document.getElementById('basketTotal').textContent = fmt(total) + ' TL';
+  document.getElementById('basketRemaining').style.color = remaining >= 0 ? 'var(--green)' : 'var(--red)';
+  document.getElementById('basketRemaining').textContent = (remaining >= 0 ? '' : '-') + fmt(Math.abs(remaining)) + ' TL';
+  document.getElementById('basketProgress').style.width = pct + '%';
+  document.getElementById('basketProgress').style.background = pct > 100 ? 'var(--red)' : pct > 80 ? 'var(--amber)' : 'var(--accent)';
+  document.getElementById('basketPct').textContent = `%${pct} kullanıldı (${fmt(total)} / ${fmt(budget)} TL)`;
+}
+
+function updateBasketStats() { renderBasket(); }
+function clearBasket() { basketItems = []; renderBasket(); toast('Sepet temizlendi.'); }
+
+function saveBasket() {
+  if (!basketItems.length || !currentUser) { toast('Sepet boş.','error'); return; }
+  const budget = parseFloat(document.getElementById('basketBudget').value) || 1000;
+  const total = basketItems.reduce((s,i) => s + i.price*i.qty, 0);
+  const baskets = DB.baskets();
+  baskets.push({ id:Date.now(), user_id:currentUser.id, items:JSON.stringify(basketItems), total_cost:total, remaining_budget:budget-total, created_at:new Date().toISOString() });
+  DB.saveBaskets(baskets);
+  toast('Sepet kaydedildi!', 'success');
+}
+
+/* ═══════════════════════════════════════════════════════
+   SCENARIOS
+═══════════════════════════════════════════════════════ */
+function getReadyScenariosData() {
+  return [
+    { name:'Aylık Gıda Sepeti', budget:2000, px:15, py:35, x_name:'Ekmek', y_name:'Peynir' },
+    { name:'Öğrenci Bütçesi', budget:500, px:10, py:20, x_name:'Çay', y_name:'Sandviç' },
+    { name:'Temel İhtiyaçlar', budget:5000, px:50, py:120, x_name:'Giyim', y_name:'Elektronik' },
+    { name:'Yüksek Bütçe Analizi', budget:20000, px:200, py:500, x_name:'Mobilya', y_name:'Beyaz Eşya' },
+    { name:'Enflasyon Testi', budget:1500, px:25, py:60, x_name:'Et', y_name:'Sebze' },
+  ];
+}
+
+function initReadyScenarios() {
+  const el = document.getElementById('readyScenarios');
+  el.innerHTML = getReadyScenariosData().map((r,i) => `
+    <div class="scenario-card">
+      <div>
+        <div style="font-weight:700;font-size:.9rem">${r.name}</div>
+        <div style="font-size:.78rem;color:var(--text-3);margin-top:.2rem">Bütçe: ${fmt(r.budget)} TL · ${r.x_name} (${r.px} TL) & ${r.y_name} (${r.py} TL)</div>
+      </div>
+      <button class="btn btn-accent btn-sm" onclick="loadReadyScenarioById(${i})">Yükle & Analiz Et</button>
+    </div>`).join('');
+}
+
+function loadReadyScenarioById(i) {
+  const r = getReadyScenariosData()[i];
+  navigate('simulator');
+  document.getElementById('simBudget').value = r.budget;
+  document.getElementById('simPx').value = r.px;
+  document.getElementById('simPy').value = r.py;
+  document.getElementById('simXName').value = r.x_name;
+  document.getElementById('simYName').value = r.y_name;
+  document.getElementById('simTitle').value = r.name;
+  toast('Senaryo yüklendi: ' + r.name);
+}
+
+function renderScenarios() {
+  if (!currentUser) return;
+  const scens = DB.scenarios().filter(s => s.user_id === currentUser.id);
+  const el = document.getElementById('savedScenariosList');
+  if (!scens.length) { el.innerHTML = '<div class="empty-state"><div class="icon">📁</div><p>Henüz senaryo kaydedilmedi.</p></div>'; return; }
+  el.innerHTML = scens.reverse().map(s => `
+    <div class="scenario-card">
+      <div style="display:flex;align-items:center;gap:.7rem">
+        <span class="scenario-star" onclick="toggleFav(${s.id})">${s.is_favorite ? '★' : '☆'}</span>
+        <div>
+          <div style="font-weight:700;font-size:.9rem">${s.name}</div>
+          <div style="font-size:.78rem;color:var(--text-3)">${fmt(s.budget)} TL · ${s.x_name||'X'} (${fmt(s.px)} TL) & ${s.y_name||'Y'} (${fmt(s.py)} TL) · ${fmtDate(s.created_at)}</div>
+        </div>
+      </div>
+      <button class="btn btn-danger btn-sm" onclick="deleteScenario(${s.id})">Sil</button>
+    </div>`).join('');
+}
+
+function toggleFav(id) {
+  const scens = DB.scenarios();
+  const s = scens.find(x => x.id === id);
+  if (s) s.is_favorite = !s.is_favorite;
+  DB.saveScens(scens);
+  renderScenarios();
+}
+
+function deleteScenario(id) {
+  DB.saveScens(DB.scenarios().filter(s => s.id !== id));
+  renderScenarios(); refreshDashboard();
+  toast('Senaryo silindi.');
+}
+
+/* ═══════════════════════════════════════════════════════
+   AI ADVISOR (rule-based)
+═══════════════════════════════════════════════════════ */
+const advisorResponses = [
+  { kw:['bütçe','harca','tasarruf'], ans: (u) => {
+    const sims = DB.simulations().filter(s => s.user_id===u.id);
+    const avg = sims.length ? sims.reduce((s,x)=>s+x.budget,0)/sims.length : null;
+    return avg ? `Geçmiş analizlerinizde ortalama bütçeniz ${fmt(avg)} TL. Cobb-Douglas modeline göre harcamanızı α ve β katsayılarını optimize ederek daha verimli dağıtabilirsiniz. Kayıtsızlık eğrisi analizine bakmanızı öneririm.` : 'Bütçenizi belirledikten sonra simülatörü kullanarak optimal tüketim kombinasyonunu bulabilirsiniz. Bütçe kısıtı P_x·X + P_y·Y = I formülü ile tanımlanır.';
+  }},
+  { kw:['enflasyon','fiyat','pahalı'], ans: () => 'Türkiye gibi yüksek enflasyon ortamlarında satın alma gücü hızla erimektedir. Enflasyon simülatörümüzü kullanarak %60+ enflasyonun 5 yıl içinde gelirinizin reel değerini nasıl yarı yarıya düşürdüğünü görebilirsiniz. Normal mal için hem ikame hem gelir etkisi negatiftir; bu nedenle fiyat artışlarında daha ucuz alternatifler tercih etmek rasyoneldir.' },
+  { kw:['kayıtsızlık','cobb','fayda','utility'], ans: () => 'Cobb-Douglas fayda fonksiyonu U(X,Y) = X^α · Y^β şeklindedir. Optimal tüketim X* = (α/α+β)·(I/Px), Y* = (β/α+β)·(I/Py) denklemleri ile hesaplanır. Akademik Mod\'u açarak MRS, ikame etkisi ve gelir etkisini grafiksel olarak inceleyebilirsiniz.' },
+  { kw:['ikame','gelir etkisi','hicksian'], ans: () => 'Hicks ayrıştırmasında fiyat değişiminin etkisi iki bileşene ayrılır: (1) İkame Etkisi — aynı fayda düzeyinde yeni fiyatlarla optimal tüketim değişimi. (2) Gelir Etkisi — reel gelirdeki değişime bağlı tüketim artışı/azalışı. Grafik Analizi sayfasında A, B ve C noktalarını görebilirsiniz.' },
+  { kw:['hedef','tasarruf et','birikim'], ans: () => 'Hedef tasarruf için Hedefler sayfasına gidin. Her ay belirli bir miktar ekleyerek ilerlemenizi takip edebilirsiniz. Finansal hedef koymanın en etkili yolu SMART kriterleridir: Specific, Measurable, Achievable, Relevant, Time-bound.' },
+  { kw:['merhaba','selam','hi'], ans: (u) => `Merhaba ${u.username}! 👋 Ben senin ekonomik danışmanınım. Bütçe optimizasyonu, enflasyon analizi, kayıtsızlık eğrileri veya tasarruf planlaması hakkında sorularını yanıtlayabilirim.` },
+];
+
+function initChat() {
+  const win = document.getElementById('chatWindow');
+  win.innerHTML = '';
+  addChatMsg('bot', `Merhaba ${currentUser?.username}! 🎓 Ben TüketiciSim yapay zeka danışmanınım. Mikroiktisat, bütçe yönetimi ve tüketici davranışları hakkında sorularınızı yanıtlayabilirim. Ne öğrenmek istersiniz?`);
+}
+
+function addChatMsg(role, text) {
+  const win = document.getElementById('chatWindow');
+  const div = document.createElement('div');
+  div.className = 'chat-msg ' + role;
+  div.textContent = text;
+  win.appendChild(div);
+  win.scrollTop = win.scrollHeight;
+}
+
+function sendChat() {
+  const inp = document.getElementById('chatInput');
+  const msg = inp.value.trim();
+  if (!msg) return;
+  addChatMsg('user', msg);
+  inp.value = '';
+
+  const lower = msg.toLowerCase();
+  let reply = null;
+  for (const r of advisorResponses) {
+    if (r.kw.some(k => lower.includes(k))) { reply = r.ans(currentUser); break; }
+  }
+  if (!reply) reply = `"${msg}" hakkında şunu söyleyebilirim: Tüketici teorisinde her karar bütçe kısıtı altında fayda maksimizasyonu prensibiyle açıklanır. Simülatörü kullanarak somut değerler üzerinde analiz yapmanızı öneririm. Daha spesifik bir soru sormak ister misiniz?`;
+
+  setTimeout(() => addChatMsg('bot', reply), 400);
+}
+
+/* ═══════════════════════════════════════════════════════
+   ADMIN
+═══════════════════════════════════════════════════════ */
+function refreshAdmin() {
+  if (!currentUser || currentUser.role !== 'admin') return;
+  const users = DB.users();
+  const sims = DB.simulations();
+  const scens = DB.scenarios();
+  const goals = DB.goals();
+  document.getElementById('adminUserCount').textContent = users.length;
+  document.getElementById('adminSimCount').textContent = sims.length;
+  document.getElementById('adminScenCount').textContent = scens.length;
+  document.getElementById('adminGoalCount').textContent = goals.length;
+
+  document.getElementById('adminUserTable').innerHTML = users.map((u,i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td><strong>${u.username}</strong></td>
+      <td style="color:var(--text-2)">${u.email}</td>
+      <td><span class="badge ${u.role==='admin'?'badge-blue':'badge-green'}">${u.role==='admin'?'Yönetici':'Kullanıcı'}</span></td>
+      <td style="color:var(--text-3);font-size:.8rem">${fmtDate(u.created_at)}</td>
+      <td>${u.id !== currentUser.id ? `<button class="btn btn-danger btn-sm" onclick="adminDeleteUser(${u.id})">Sil</button>` : '<span style="color:var(--text-3);font-size:.8rem">Siz</span>'}</td>
+    </tr>`).join('');
+
+  const logs = DB.adminLogs();
+  document.getElementById('adminLogTable').innerHTML = logs.length
+    ? logs.slice(-20).reverse().map(l => `<tr><td style="font-size:.8rem;color:var(--text-3)">${fmtDate(l.created_at)}</td><td>${l.admin}</td><td>${l.action}</td><td style="font-family:var(--font-mono);font-size:.8rem">${l.ip_address}</td></tr>`).join('')
+    : '<tr><td colspan="4" style="text-align:center;color:var(--text-3);padding:2rem">Henüz log yok.</td></tr>';
+}
+
+function adminDeleteUser(id) {
+  if (!currentUser || currentUser.role !== 'admin') return;
+  const users = DB.users().filter(u => u.id !== id);
+  DB.saveUsers(users);
+  const logs = DB.adminLogs();
+  logs.push({ id:Date.now(), admin:currentUser.username, action:`Kullanıcı silindi (ID:${id})`, ip_address:'127.0.0.1', created_at:new Date().toISOString() });
+  DB.saveLogs(logs);
+  refreshAdmin();
+  toast('Kullanıcı silindi.', 'success');
+}
+
+/* ═══════════════════════════════════════════════════════
+   UTILS
+═══════════════════════════════════════════════════════ */
+function fmt(n) {
+  const num = parseFloat(n);
+  if (isNaN(num)) return '—';
+  return num.toLocaleString('tr-TR', {maximumFractionDigits:2});
+}
+function fmtDate(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString('tr-TR', {day:'2-digit',month:'short',year:'numeric'});
+}
+
+/* ═══════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════ */
+// Make sure default users are seeded
+DB.saveUsers(DB.users());
+</script>
+</body>
+</html>
